@@ -5,12 +5,8 @@
   var ROOT = document.body.getAttribute("data-root") || "";
   function url(p) { return ROOT + p; }
 
-  /* ALMEX wordmark logo (inline SVG) */
-  var LOGO = '' +
-    '<svg viewBox="0 0 200 56" role="img" aria-label="Almex">' +
-    '<text x="0" y="44" font-family="Georgia, \'Times New Roman\', serif" font-weight="700" font-size="50" fill="#16245c" letter-spacing="1">ALMEX</text>' +
-    '<rect x="2" y="50" width="196" height="3" fill="#16245c"/>' +
-    '</svg>';
+  /* ALMEX logo image */
+  var LOGO = '<img src="' + url("images/logo.png") + '" alt="Almex" />';
 
   /* Navigation model — page key, label, optional mega children + column count */
   var NAV = [
