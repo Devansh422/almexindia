@@ -4,20 +4,18 @@
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
-const SIMG = path.join(ROOT, "images", "sections");
-fs.mkdirSync(SIMG, { recursive: true });
 const GA = "https://us-east-1.graphassets.com/AkwHPcVIiRai3rkLOcAljz/";
 
-/* localFile -> { slug, active, kind } */
+/* localFile -> { slug, active, kind, img } ; img = banner output base (no ext) */
 const PAGES = [
-  { file: "on-site.html", slug: "on-site", active: "services", kind: "landing" },
-  { file: "about.html", slug: "about", active: "about us", kind: "about" },
-  { file: "history.html", slug: "history", active: "about us", kind: "text" },
-  { file: "careers.html", slug: "careers", active: "about us", kind: "careers" },
-  { file: "events.html", slug: "events", active: "about us", kind: "events" },
-  { file: "news.html", slug: "news", active: "about us", kind: "news" },
-  { file: "brand-institute.html", slug: "almex-institute", active: "", kind: "text" },
-  { file: "splice-school.html", slug: "Almexspliceschool", active: "training", kind: "text" },
+  { file: "on-site.html", slug: "on-site", active: "services", kind: "landing", img: "images/pages/services/on-site" },
+  { file: "about.html", slug: "about", active: "about us", kind: "about", img: "images/pages/about/about" },
+  { file: "history.html", slug: "history", active: "about us", kind: "text", img: "images/pages/about/history" },
+  { file: "careers.html", slug: "careers", active: "about us", kind: "careers", img: "images/pages/about/careers" },
+  { file: "events.html", slug: "events", active: "about us", kind: "events", img: "images/pages/about/events" },
+  { file: "news.html", slug: "news", active: "about us", kind: "news", img: "images/pages/about/news" },
+  { file: "brand-institute.html", slug: "almex-institute", active: "", kind: "text", img: "images/pages/about/institute" },
+  { file: "splice-school.html", slug: "Almexspliceschool", active: "training", kind: "text", img: "images/pages/training/splice-school" },
 ];
 
 /* ---------- markdown ---------- */
@@ -77,6 +75,22 @@ async function dl(url, destNoExt) {
   fs.writeFileSync(file, buf);
   return path.relative(ROOT, file).replace(/\\/g, "/");
 }
+function pdfSlug(s) {
+  return String(s || "document").toLowerCase().replace(/\.pdf$/, "").replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "document";
+}
+async function downloadPdf(url, dir, fileName, used) {
+  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const buf = Buffer.from(await res.arrayBuffer());
+  fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
+  let base = pdfSlug(fileName), name = base, i = 2;
+  while (used.has(name)) name = base + "-" + i++;
+  used.add(name);
+  const rel = dir + "/" + name + ".pdf";
+  fs.writeFileSync(path.join(ROOT, rel), buf);
+  return rel;
+}
 function findCS(o, d) { if (d > 7 || !o || typeof o !== "object") return null; if (o.sourceType) return o; for (const k in o) { const r = findCS(o[k], d + 1); if (r) return r; } return null; }
 const CONT = { NORTH_AMERICA: "North America", EUROPE: "Europe", ASIA_PACIFIC: "Asia Pacific", SOUTH_AFRICA: "South Africa", AUSTRALIA: "Australia", CHINA: "China", INDIA: "India", BRAZIL: "Brazil", CHILE: "Chile", PERU: "Peru", MEXICO: "Mexico", INDONESIA: "Indonesia" };
 function fmtDate(s) { if (!s) return ""; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
@@ -117,14 +131,14 @@ function renderExtras(kind, cs) {
         <p style="color:var(--muted);font-size:13px;margin:0 0 6px;">${fmtDate(a.date)}</p>
         <h3>${esc(a.title)}</h3>
         ${a.excerpt ? `<p>${inline(String(a.excerpt).slice(0, 180))}${String(a.excerpt).length > 180 ? "…" : ""}</p>` : ""}
-        ${pdf ? `<a class="more" href="${pdf.url}" target="_blank">Read more</a>` : ""}
+        ${pdf ? `<a class="more" href="${pdf.local || pdf.url}" target="_blank">Read more</a>` : ""}
       </div>`;
     }).join("");
     out += `<section class="section"><div class="container"><div class="banner"><h2>Press Releases</h2></div><div class="card-grid">${cards}</div></div></section>`;
   }
   // shared: PDF downloads
   if (Array.isArray(cs.pdfDownloads) && cs.pdfDownloads.some((d) => d.url)) {
-    const pdfs = cs.pdfDownloads.filter((d) => d.url).map((d) => `<li><a href="${d.url}" target="_blank">${esc(d.documentTitle || d.fileName)}</a></li>`).join("");
+    const pdfs = cs.pdfDownloads.filter((d) => d.url).map((d) => `<li><a href="${d.local || d.url}" target="_blank">${esc(d.documentTitle || d.fileName)}</a></li>`).join("");
     out += `<section class="section"><div class="container"><div class="banner"><h2>Resources</h2></div><ul class="pdf-list">${pdfs}</ul></div></section>`;
   }
   return out;
@@ -172,9 +186,23 @@ function render(p, cs, banner) {
       if (!cs) throw new Error("no contentSource");
       let banner = null;
       if (cs.bannerImage && cs.bannerImage.handle) {
-        try { banner = await dl(GA + cs.bannerImage.handle, path.join(SIMG, p.slug.toLowerCase())); }
+        const dest = path.join(ROOT, p.img);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        try { banner = await dl(GA + cs.bannerImage.handle, dest); }
         catch (e) { console.log("  banner fail " + p.slug + ": " + e.message); }
       }
+      // download Resources / press-release PDFs into the page's pdf folder
+      const pdfDir = p.file === "news.html" ? "pdf/pages/about/news"
+        : p.file === "splice-school.html" ? "pdf/pages/training/splice-school"
+        : "pdf/pages/about/" + p.slug.toLowerCase();
+      const pdfUsed = new Set();
+      if (Array.isArray(cs.articles))
+        for (const a of cs.articles)
+          for (const d of (a.pdfDownloads || []))
+            if (d.url) try { d.local = await downloadPdf(d.url, pdfDir, d.fileName || d.documentTitle || a.title, pdfUsed); } catch (e) { console.log("  pdf fail " + p.slug + ": " + e.message); }
+      if (Array.isArray(cs.pdfDownloads))
+        for (const d of cs.pdfDownloads)
+          if (d.url) try { d.local = await downloadPdf(d.url, pdfDir, d.fileName || d.documentTitle, pdfUsed); } catch (e) { console.log("  pdf fail " + p.slug + ": " + e.message); }
       fs.writeFileSync(path.join(ROOT, p.file), render(p, cs, banner), "utf8");
       console.log("OK  " + p.file + "  <- " + p.slug + (banner ? "  (+banner)" : ""));
     } catch (e) {

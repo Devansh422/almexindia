@@ -5,8 +5,9 @@ const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const IMG = path.join(ROOT, "images");
-const PIMG = path.join(IMG, "products");
-fs.mkdirSync(PIMG, { recursive: true });
+const SRC = path.join(ROOT, "build", "sources", "products"); // .url source lists
+const POUT = path.join(IMG, "pages", "products");            // image output root
+fs.mkdirSync(POUT, { recursive: true });
 
 /* ---------- categories + their target page ---------- */
 const CATS = {
@@ -15,6 +16,14 @@ const CATS = {
   "Fluid & Pressure Pumps": "pumps.html",
   "Control Systems": "control-systems.html",
   "Belt Management": "belt-management.html",
+};
+/* category name -> images/pages/products/<slug> folder */
+const CAT_SLUG = {
+  "Heavyweight Presses": "heavyweight-presses",
+  "Lightweight": "lightweight",
+  "Fluid & Pressure Pumps": "pumps",
+  "Control Systems": "control-systems",
+  "Belt Management": "belt-management",
 };
 const CAT_TITLE = {
   "heavyweight-presses.html": "Heavyweight Presses",
@@ -35,7 +44,7 @@ const CAT_INTRO = {
 function readProducts() {
   const list = [];
   for (const cat of Object.keys(CATS)) {
-    const dir = path.join(IMG, cat);
+    const dir = path.join(SRC, cat);
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".url"))) {
       const txt = fs.readFileSync(path.join(dir, f), "utf8");
@@ -117,6 +126,24 @@ async function download(url, destNoExt) {
   return path.relative(ROOT, file).replace(/\\/g, "/");
 }
 
+/* ---------- pdf download (Resources) ---------- */
+function pdfSlug(s) {
+  return String(s || "document").toLowerCase().replace(/\.pdf$/, "").replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "document";
+}
+async function downloadPdf(url, dir, fileName, used) {
+  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const buf = Buffer.from(await res.arrayBuffer());
+  fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
+  let base = pdfSlug(fileName), name = base, i = 2;
+  while (used.has(name)) name = base + "-" + i++;
+  used.add(name);
+  const rel = dir + "/" + name + ".pdf";
+  fs.writeFileSync(path.join(ROOT, rel), buf);
+  return rel;
+}
+
 /* ---------- detail page template ---------- */
 function detailPage(p, data, imgs) {
   const gallery = imgs.slice(1).map((g) => `<a class="gimg" href="${g}" target="_blank"><img src="${g}" alt="${esc(data.title)}" loading="lazy" /></a>`).join("");
@@ -126,7 +153,7 @@ function detailPage(p, data, imgs) {
   let bodyMid = "";
   if (data.features) bodyMid += `<section class="section"><div class="container"><div class="banner"><h2>Features</h2></div><div class="md">${mdToHtml(data.features)}</div></div></section>`;
   if (data.specs) bodyMid += `<section class="section"><div class="container"><div class="banner"><h2>Specifications</h2></div><div class="md table-wrap">${mdToHtml(data.specs)}</div></div></section>`;
-  const pdfs = (data.pdfDownloads || []).filter((d) => d.url).map((d) => `<li><a href="${d.url}" target="_blank">${esc(d.documentTitle || d.fileName)}</a></li>`).join("");
+  const pdfs = (data.pdfDownloads || []).filter((d) => d.url).map((d) => `<li><a href="${d.local || d.url}" target="_blank">${esc(d.documentTitle || d.fileName)}</a></li>`).join("");
   const pdfBlock = pdfs ? `<section class="section"><div class="container"><div class="banner"><h2>Resources</h2></div><ul class="pdf-list">${pdfs}</ul></div></section>` : "";
 
   return `<!DOCTYPE html>
@@ -229,9 +256,11 @@ function categoryPage(page, products) {
 `;
 }
 
-function existingThumb(slug) {
-  const hit = fs.readdirSync(PIMG).find((f) => f.startsWith(slug + "-1."));
-  return hit ? "images/products/" + hit : null;
+function existingThumb(cat, slug) {
+  const dir = path.join(POUT, CAT_SLUG[cat], slug);
+  if (!fs.existsSync(dir)) return null;
+  const hit = fs.readdirSync(dir).find((f) => /^1\./.test(f));
+  return hit ? `images/pages/products/${CAT_SLUG[cat]}/${slug}/${hit}` : null;
 }
 
 /* ---------- main ---------- */
@@ -242,7 +271,7 @@ function existingThumb(slug) {
 
   // FAST=1 -> only rebuild category pages from already-downloaded images
   if (process.env.FAST) {
-    for (const p of products) (byPage[p.page] = byPage[p.page] || []).push({ name: p.name, slug: p.slug, thumb: existingThumb(p.slug) });
+    for (const p of products) (byPage[p.page] = byPage[p.page] || []).push({ name: p.name, slug: p.slug, thumb: existingThumb(p.cat, p.slug) });
     for (const page of Object.keys(CAT_TITLE)) {
       const prods = (byPage[page] || []).sort((a, b) => a.name.localeCompare(b.name));
       fs.writeFileSync(path.join(ROOT, page), categoryPage(page, prods), "utf8");
@@ -267,9 +296,19 @@ function existingThumb(slug) {
       // download images
       const imgs = [];
       const urls = (cs.images || []).map((x) => x.url).filter(Boolean).slice(0, 6);
+      const pdir = path.join(POUT, CAT_SLUG[p.cat], p.slug);
+      fs.mkdirSync(pdir, { recursive: true });
       for (let k = 0; k < urls.length; k++) {
-        try { imgs.push(await download(urls[k], path.join(PIMG, p.slug + "-" + (k + 1)))); }
+        try { imgs.push(await download(urls[k], path.join(pdir, String(k + 1)))); }
         catch (e) { console.log("  img fail " + p.slug + " #" + (k + 1) + ": " + e.message); }
+      }
+      // download Resources PDFs into the product's pdf folder
+      const pdfDir = "pdf/pages/products/" + CAT_SLUG[p.cat] + "/" + p.slug;
+      const pdfUsed = new Set();
+      for (const d of (data.pdfDownloads || [])) {
+        if (!d.url) continue;
+        try { d.local = await downloadPdf(d.url, pdfDir, d.fileName || d.documentTitle, pdfUsed); }
+        catch (e) { console.log("  pdf fail " + p.slug + ": " + e.message); }
       }
       fs.writeFileSync(path.join(ROOT, p.slug + ".html"), detailPage(p, data, imgs), "utf8");
       (byPage[p.page] = byPage[p.page] || []).push({ name: p.name, slug: p.slug, thumb: imgs[0] });

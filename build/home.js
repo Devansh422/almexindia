@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
-const HIMG = path.join(ROOT, "images", "home");
+const HIMG = path.join(ROOT, "images", "pages", "home");
 fs.mkdirSync(HIMG, { recursive: true });
 
 function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
@@ -140,11 +140,11 @@ ${eventHtml.length ? `
 
     <section class="brandbar">
       <div class="container"><div class="row">
-        <a href="brand-emsys.html"><img src="images/brand-emsys.png" alt="EMSYS" /></a>
-        <a href="brand-fusion.html"><img src="images/brand-fusion.png" alt="Fusion" /></a>
-        <a href="brand-votech.html"><img src="images/brand-votech.png" alt="votech" /></a>
-        <a href="brand-institute.html"><img src="images/brand-institute.png" alt="Almex Institute" /></a>
-        <a href="brand-almex.html"><img src="images/brand-knight.png" alt="Almex" /></a>
+        <a href="brand-emsys.html"><img src="images/shared/brands/emsys.png" alt="EMSYS" /></a>
+        <a href="brand-fusion.html"><img src="images/shared/brands/fusion.png" alt="Fusion" /></a>
+        <a href="brand-votech.html"><img src="images/shared/brands/votech.png" alt="votech" /></a>
+        <a href="brand-institute.html"><img src="images/shared/brands/institute.png" alt="Almex Institute" /></a>
+        <a href="brand-almex.html"><img src="images/shared/brands/knight.png" alt="Almex" /></a>
       </div></div>
     </section>
   </main>

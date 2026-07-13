@@ -5,17 +5,25 @@
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
-const SDIR = path.join(ROOT, "images", "services");
-const OUT = path.join(SDIR, "_img");
-fs.mkdirSync(OUT, { recursive: true });
+const SDIR = path.join(ROOT, "build", "sources", "services"); // .url source lists
+const POUT = path.join(ROOT, "images", "pages", "services");   // image output root
 const GA = "https://us-east-1.graphassets.com/AkwHPcVIiRai3rkLOcAljz/";
+
+/* group folder name -> images/pages/services/<slug> */
+const GROUP_SLUG = { "On-Site": "on-site", "OEM Services": "oem-services" };
+/* per-service output folder (created on demand) */
+function svcDir(group, slug) {
+  const dir = path.join(POUT, GROUP_SLUG[group] || group, slug);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
 
 /* ---------- read .url shortcuts ---------- */
 function readServices() {
   const list = [];
   for (const group of fs.readdirSync(SDIR)) {
     const gdir = path.join(SDIR, group);
-    if (!fs.statSync(gdir).isDirectory() || group === "_img") continue;
+    if (!fs.statSync(gdir).isDirectory()) continue;
     for (const f of fs.readdirSync(gdir).filter((x) => x.endsWith(".url"))) {
       const m = fs.readFileSync(path.join(gdir, f), "utf8").match(/URL=(.*)/i);
       if (!m) continue;
@@ -85,7 +93,7 @@ async function dl(url, destNoExt) {
 function ytId(u) { const m = String(u).match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{6,})/); return m ? m[1] : null; }
 
 /* download any ![alt](url) images in markdown and rewrite to local paths */
-async function localize(md, slug) {
+async function localize(md, dir) {
   if (Array.isArray(md)) md = md.join("\n\n");
   if (!md) return md;
   md = String(md);
@@ -94,7 +102,7 @@ async function localize(md, slug) {
   const urls = [...md.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]);
   for (const u of urls) {
     if (seen[u]) continue;
-    try { seen[u] = await dl(u, path.join(OUT, slug + "-inline-" + (++n))); }
+    try { seen[u] = await dl(u, path.join(dir, "inline-" + (++n))); }
     catch (e) { seen[u] = u; }
   }
   return md.replace(/(!\[[^\]]*\]\()([^)]+)(\))/g, (m, a, u, c) => a + (seen[u] || u) + c);
@@ -205,6 +213,7 @@ function servicesPage(groups) {
       const cs = page.contentSource && page.contentSource.sourceType ? page.contentSource : null;
       const sv = page.services || null;
       const d = { title: s.name, images: [] };
+      const dir = svcDir(s.group, s.slug);
 
       if (cs) {
         d.title = cs.title || s.name;
@@ -212,12 +221,12 @@ function servicesPage(groups) {
         d.features = cs.features; d.specs = cs.specs; d.pdfDownloads = cs.pdfDownloads;
         d.videos = (cs.youTubeVideos || []).map((v) => v.youTubeId).filter(Boolean);
         const urls = (cs.images || []).map((x) => x.url).filter(Boolean).slice(0, 6);
-        for (let k = 0; k < urls.length; k++) try { d.images.push(await dl(urls[k], path.join(OUT, s.slug + "-" + (k + 1)))); } catch (e) {}
+        for (let k = 0; k < urls.length; k++) try { d.images.push(await dl(urls[k], path.join(dir, k === 0 ? "banner" : "inline-" + k))); } catch (e) {}
       } else if (sv) {
         d.title = sv.title || s.name;
-        d.description = await localize(sv.description, s.slug);
-        d.sideContent = await localize(sv.sideContent, s.slug);
-        if (sv.bannerImage && sv.bannerImage.handle) try { d.banner = await dl(GA + sv.bannerImage.handle, path.join(OUT, s.slug + "-banner")); } catch (e) {}
+        d.description = await localize(sv.description, dir);
+        d.sideContent = await localize(sv.sideContent, dir);
+        if (sv.bannerImage && sv.bannerImage.handle) try { d.banner = await dl(GA + sv.bannerImage.handle, path.join(dir, "banner")); } catch (e) {}
       } else throw new Error("no content");
 
       fs.writeFileSync(path.join(ROOT, s.slug + ".html"), detail(s, d), "utf8");

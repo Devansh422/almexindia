@@ -4,9 +4,17 @@
 (function () {
   var ROOT = document.body.getAttribute("data-root") || "";
   function url(p) { return ROOT + p; }
+  /* page link: "x.html" -> "<root>x/", "index.html" -> site root */
+  function purl(p) {
+    if (p === "index.html") return ROOT || "./";
+    return ROOT + p.replace(/\.html$/, "/");
+  }
 
   /* ALMEX logo image */
-  var LOGO = '<img src="' + url("images/logo.png") + '" alt="Almex" />';
+  var LOGO = '<img src="' + url("images/shared/logo.png") + '" alt="Almex" />';
+
+  /* Shaw Almex co-brand logo (header right) */
+  var LOGO_RIGHT = '<img src="' + url("images/shaw.jpeg") + '" alt="Shaw Almex" />';
 
   /* Navigation model — page key, label, optional mega children + column count */
   var NAV = [
@@ -72,10 +80,10 @@
       if (n.groups) {
         var cols = n.groups.map(function (g) {
           var lis = g.items.map(function (c) {
-            return '<li><a href="' + url(c[1]) + '">' + c[0] + '</a></li>';
+            return '<li><a href="' + purl(c[1]) + '">' + c[0] + '</a></li>';
           }).join("");
           return '<div class="mega-group">' +
-            '<a class="mega-group-title" href="' + url(g.href) + '">' + g.title + '</a>' +
+            '<a class="mega-group-title" href="' + purl(g.href) + '">' + g.title + '</a>' +
             '<ul>' + lis + '</ul>' +
           '</div>';
         }).join("");
@@ -85,7 +93,7 @@
           '</div>';
       } else if (n.children) {
         var lis = n.children.map(function (c) {
-          return '<li><a href="' + url(c[1]) + '">' + c[0] + '</a></li>';
+          return '<li><a href="' + purl(c[1]) + '">' + c[0] + '</a></li>';
         }).join("");
         mega =
           '<div class="mega cols-' + (n.cols || 1) + '">' + megaHead() +
@@ -93,7 +101,7 @@
           '</div>';
       }
       return '<li class="' + (isActive ? "active" : "") + '">' +
-        '<a class="' + caretClass.trim() + '" href="' + url(n.href) + '"><span>' + n.label + '</span></a>' +
+        '<a class="' + caretClass.trim() + '" href="' + purl(n.href) + '"><span>' + n.label + '</span></a>' +
         mega +
       '</li>';
     }).join("");
@@ -101,11 +109,12 @@
     return '' +
       '<header class="site-header">' +
         '<div class="header-top"><div class="container">' +
-          '<a class="logo" href="' + url("index.html") + '" aria-label="Almex home">' + LOGO + '</a>' +
+          '<a class="logo" href="' + purl("index.html") + '" aria-label="Almex home">' + LOGO + '</a>' +
           '<form class="search" role="search" onsubmit="return false">' +
             '<input type="search" placeholder="e.g. rubber tank lining, etc..." aria-label="Search" />' +
             '<button type="submit" aria-label="Search">&#128269;</button>' +
           '</form>' +
+          '<span class="logo logo-right">' + LOGO_RIGHT + '</span>' +
           '<button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false"><span></span></button>' +
         '</div></div>' +
         '<nav class="main-nav" aria-label="Primary"><div class="container">' +
@@ -134,12 +143,12 @@
         '<div class="footer-row">' +
           '<div>&copy; 2025 Almex Canada Limited</div>' +
           '<div class="footer-links">' +
-            '<a href="' + url("about.html") + '">About Almex</a>' +
-            '<a href="' + url("contact.html") + '">Contact</a>' +
-            '<a href="' + url("careers.html") + '">Careers</a>' +
-            '<a href="' + url("privacy.html") + '">Privacy</a>' +
-            '<a href="' + url("aoda.html") + '">AODA</a>' +
-            '<a href="' + url("social-responsibility.html") + '">Social Responsibility</a>' +
+            '<a href="' + purl("about.html") + '">About Almex</a>' +
+            '<a href="' + purl("contact.html") + '">Contact</a>' +
+            '<a href="' + purl("careers.html") + '">Careers</a>' +
+            '<a href="' + purl("privacy.html") + '">Privacy</a>' +
+            '<a href="' + purl("aoda.html") + '">AODA</a>' +
+            '<a href="' + purl("social-responsibility.html") + '">Social Responsibility</a>' +
           '</div>' +
           '<div>2025 All Rights Reserved.</div>' +
         '</div>' +
