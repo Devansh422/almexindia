@@ -110,7 +110,7 @@
       '<header class="site-header">' +
         '<div class="header-top"><div class="container">' +
           '<a class="logo" href="' + purl("index.html") + '" aria-label="Almex home">' + LOGO + '</a>' +
-          '<form class="search" role="search" onsubmit="return false">' +
+          '<form class="search" role="search">' +
             '<input type="search" placeholder="e.g. rubber tank lining, etc..." aria-label="Search" />' +
             '<button type="submit" aria-label="Search">&#128269;</button>' +
           '</form>' +
