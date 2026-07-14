@@ -242,12 +242,6 @@ h1,h2,h3,h4 { color: var(--navy); line-height: 1.2; margin: 0 0 .5em; font-weigh
   .prod-card-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
 }
 
-/* brand logo strip (real fetched logos) */
-.brandbar { border-top: 1px solid var(--grey-line); padding: 40px 0; }
-.brandbar .row { display: flex; align-items: center; justify-content: center; gap: 56px; flex-wrap: wrap; }
-.brandbar img { height: 46px; width: auto; opacity: .85; transition: opacity .2s, filter .2s; filter: grayscale(20%); }
-.brandbar a:hover img { opacity: 1; filter: none; }
-
 /* ---------- Inner page ---------- */
 .page-title { text-align: center; padding: 40px 0 8px; }
 .page-title h1 { font-size: 34px; color: var(--navy); }
